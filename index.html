@@ -88,13 +88,13 @@ dialog{border:0;padding:0;border-radius:20px;width:min(92vw,410px);max-height:92
 <p id="live" role="status" style="position:absolute;left:-9999px"></p></main>
 <dialog id="dlg" aria-labelledby="dt"><div id="set"><h2 id="dt">ตั้งค่า</h2>
 <label class="o"><span>เวลากินยา</span><input id="due" type="time" value="08:00"></label>
-<label class="o"><span>เสียงเตือน<small>ดังซ้ำจนกว่าจะกดปุ่ม ต้องเปิดแอปค้างไว้</small></span><input id="snd" type="checkbox"></label>
+<label class="o"><span>เสียงเตือน<small>ดัง 1 นาที เตือนซ้ำทุก 5 นาที<br>ต้องเปิดแอปค้างไว้</small></span><input id="snd" type="checkbox"></label>
 <button id="test" class="b" type="button" style="margin-bottom:12px">ลองฟังเสียง</button>
 <label class="o"><span>เปิดจอค้างไว้<small>ถ้าจอดับ เสียงอาจไม่ดัง</small></span><input id="awake" type="checkbox"></label>
 <button id="save" class="b p">บันทึก</button><button id="cal" class="b">ตั้งเตือนในปฏิทิน (เตือนแม้ปิดแอป)</button><button id="try" class="b">โหมดสาธิต</button><button id="close" class="b">ปิด</button></div></dialog>
 <script>
 var K='ya-mai-luem-v1',D=['อา','จ','อ','พ','พฤ','ศ','ส'],F=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'],C=['#ee8a80','#f2cf4a','#f3a6c0','#7ccb93','#f4a55c','#8cc3ec','#b9a0e0'],LATE=30,
-$=function(i){return document.getElementById(i)},mem=null,saved=true,demo=null,ac=null,lastBeep=0,quiet=0,ringOut=null,lock=null,weekKey='';
+$=function(i){return document.getElementById(i)},mem=null,saved=true,demo=null,ac=null,lastBeep=0,quiet=0,start=0,ringOut=null,lock=null,weekKey='';
 function p2(n){return('0'+n).slice(-2)}
 function key(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
 function now(){return new Date(Date.now()+(demo?demo.off:0))}
@@ -106,22 +106,23 @@ function dur(m){var h=Math.floor(m/60),r=m%60;return(h?h+' ชม. ':'')+(r||!h?
 function phase(s,n){if(s.log[key(n)])return'done';var m=mins(s,n);return m===null||m>=0&&s.from&&n-m*6e4<s.from?'unset':m<0?'early':m<LATE?'due':'late'}
 function streak(s,n){var c=0,i=s.log[key(n)]?0:1;while(s.log[key(back(n,i))]){c++;i++}return c}
 function draw(){var s=load(),n=now(),k=key(n),t=s.log[k],f=phase(s,n),m=mins(s,n),w=n.getDay(),c=streak(s,n),B=document.body,pop=B.classList.contains('pop');
+ var on=f==='due'||f==='late',q=Date.now()<quiet;if(!on||q||!s.snd)start=0;else if(!start||Date.now()-start>=3e5)start=Date.now();var loud=start>0&&Date.now()-start<6e4,next=q?quiet:start+3e5;
  B.className=f+(pop?' pop':'');B.style.setProperty('--day',C[w]);
  $('day').textContent='วัน'+F[w]+'ที่ '+n.toLocaleDateString('th-TH',{day:'numeric',month:'long'});
  var h={done:'วันนี้กินยาแล้ว',unset:'วันนี้กินยาหรือยัง',early:'ยังไม่ถึงเวลากินยา',due:'ถึงเวลากินยาแล้ว',late:'เลยเวลากินยาแล้ว'}[f];
  if($('h').textContent!==h){$('h').textContent=h;$('live').textContent=h}
- $('sub').textContent=!saved?'เครื่องนี้บันทึกข้อมูลไม่ได้ ปิดแอปแล้วข้อมูลจะหาย':f==='done'?'วันนี้ไม่ต้องกินซ้ำ เจอกันพรุ่งนี้':f==='unset'?(s.due?'จะเริ่มเตือนพรุ่งนี้ เวลา '+s.due+' น.':'กินเสร็จแล้วค่อยกดปุ่ม'):f==='early'?'อีก '+dur(-m)+' (เวลา '+s.due+' น.)':Date.now()<quiet&&(f==='due'||f==='late')?'เงียบเสียงอยู่ อีก '+Math.ceil((quiet-Date.now())/6e4)+' นาทีเตือนใหม่':f==='due'?'เปิดช่องวัน'+F[w]+' กินยา แล้วกดปุ่ม':m>=120?'เลยมา '+dur(m)+' ลืมนานให้ถามเภสัชกรก่อนกิน':'เลยมา '+dur(m)+' กินแล้วอย่าลืมกดปุ่ม';
+ $('sub').textContent=!saved?'เครื่องนี้บันทึกข้อมูลไม่ได้ ปิดแอปแล้วข้อมูลจะหาย':f==='done'?'วันนี้ไม่ต้องกินซ้ำ เจอกันพรุ่งนี้':f==='unset'?(s.due?'จะเริ่มเตือนพรุ่งนี้ เวลา '+s.due+' น.':'กินเสร็จแล้วค่อยกดปุ่ม'):f==='early'?'อีก '+dur(-m)+' (เวลา '+s.due+' น.)':on&&s.snd&&!loud&&m<120?'ยังไม่ได้กดปุ่ม จะเตือนอีกใน '+Math.ceil((next-Date.now())/6e4)+' นาที':f==='due'?'เปิดช่องวัน'+F[w]+' กินยา แล้วกดปุ่ม':m>=120?'เลยมา '+dur(m)+' ลืมนานให้ถามเภสัชกรก่อนกิน':'เลยมา '+dur(m)+' กินแล้วอย่าลืมกดปุ่ม';
  $('go').hidden=!!t;$('ok').hidden=!t;$('undo').hidden=!t;$('share').hidden=!t;$('tset').hidden=!!s.due||!!t;$('time').textContent=t?t+' น.':'';$('demo').hidden=!demo;$('skip').hidden=!demo||!!t||f==='late';
  $('arc').style.strokeDashoffset=f==='early'?Math.min(100,-m/7.2):f==='unset'?100:0;
  $('st').textContent=c>1?'กินครบติดกัน '+c+' วัน':c===1?'เริ่มนับวันแรกแล้ว':'';
  var wk=JSON.stringify([k,s.log,s.start,!!demo]);if(wk!==weekKey){weekKey=wk;week(s,n)}
- var on=f==='due'||f==='late',q=Date.now()<quiet;$('unmute').hidden=!(s.snd&&s.due&&!t&&!(ac&&ac.state==='running'));$('quiet').hidden=!on||!s.snd||q||!(ac&&ac.state==='running');
- if(!on)hush();else if(s.snd&&!q&&Date.now()-lastBeep>=(m<2?4e3:15e3)){lastBeep=Date.now();ring(f);if(navigator.vibrate)try{navigator.vibrate([300,120,300,120,300])}catch(e){}}}
+ $('unmute').hidden=!(s.snd&&s.due&&!t&&!(ac&&ac.state==='running'));$('quiet').hidden=!loud||!(ac&&ac.state==='running');
+ if(!loud)hush();else if(Date.now()-lastBeep>=1500){lastBeep=Date.now();ring(f);if(navigator.vibrate)try{navigator.vibrate([300,120,300,120,300])}catch(e){}}}
 function week(s,n){var ul=$('wk');while(ul.children.length<7){var e=document.createElement('li');e.innerHTML='<div class="in"></div><div class="lid"></div>';ul.appendChild(e)}
  for(var i=6;i>=0;i--){var d=back(n,i),q=key(d),v=s.log[q],li=ul.children[6-i],x=D[d.getDay()];li.style.setProperty('--c',C[d.getDay()]);li.children[1].textContent=x;
   var miss=!v&&i>0&&q>=s.start;li.className=(v?'y':miss?'n':i>0?'wait':'')+(i===0?' t':'');li.children[0].innerHTML='<b>'+x+'</b>'+(v||(miss?'ไม่กด':''));
   li.setAttribute('aria-label','วัน'+F[d.getDay()]+' '+(v?'กินแล้ว '+v:miss?'ไม่ได้กด':i===0?'วันนี้ ยังไม่ได้กด':'ไม่มีข้อมูล'))}}
-function audio(){try{if(!ac){if(navigator.audioSession)navigator.audioSession.type='playback';ac=new(window.AudioContext||window.webkitAudioContext)();ac.onstatechange=function(){if(ac.state==='running')lastBeep=0;draw()}}if(ac.state!=='running')ac.resume().catch(function(){})}catch(e){}}
+function audio(){try{if(!ac){if(navigator.audioSession)navigator.audioSession.type='playback';ac=new(window.AudioContext||window.webkitAudioContext)();ac.onstatechange=function(){if(ac.state==='running')lastBeep=start=0;draw()}}if(ac.state!=='running')ac.resume().catch(function(){})}catch(e){}}
 function beep(a,g,vol,out){if(!ac||ac.state!=='running')return;a.forEach(function(q,i){if(!q)return;var o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*(g||.2);o.type='triangle';o.frequency.value=q;v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(vol||.3,t+.02);v.gain.exponentialRampToValueAtTime(.0001,t+.3);o.connect(v);v.connect(out||ac.destination);o.start(t);o.stop(t+.32)})}
 function hush(){if(ringOut){ringOut.disconnect();ringOut=null}}
 function ring(f){if(!ac||ac.state!=='running')return;hush();ringOut=ac.createGain();ringOut.connect(ac.destination);beep(f==='late'?[1175,1175,1175,0,1175,1175,1175]:[784,988,1175,1568,0,784,988,1175,1568],.18,.8,ringOut)}
@@ -132,13 +133,13 @@ $('go').onclick=function(){audio();hush();var n=now(),s=load(),k=key(n);if(!s.lo
 $('undo').onclick=function(){if(confirm('ยกเลิกบันทึกของวันนี้?')){delete load().log[key(now())];save();draw()}};
 $('share').onclick=function(){var n=now(),x=(demo?'[ทดลอง] ':'')+'วัน'+F[n.getDay()]+'นี้ กินยาแล้ว เวลา '+load().log[key(n)]+' น. (จากแอป Ya luem kin ya)';if(navigator.share)navigator.share({text:x}).catch(function(){});else if(navigator.clipboard)navigator.clipboard.writeText(x).then(function(){$('sub').textContent='คัดลอกข้อความแล้ว นำไปวางในแชตได้เลย'},function(){alert(x)});else alert(x)};
 function open(){var s=load();$('due').value=s.due||'08:00';$('snd').checked=s.snd;$('awake').checked=!!s.awake;$('dlg').showModal()}
-function keep(){var s=load();if($('due').value&&$('due').value!==s.due){s.due=$('due').value;s.from=Date.now()}s.snd=$('snd').checked;s.awake=$('awake').checked;save();wake();lastBeep=quiet=0;hush();draw()}
+function keep(){var s=load();if($('due').value&&$('due').value!==s.due){s.due=$('due').value;s.from=Date.now()}s.snd=$('snd').checked;s.awake=$('awake').checked;save();wake();lastBeep=quiet=start=0;hush();draw()}
 $('gear').onclick=$('tset').onclick=function(){if(demo)leave();open()};$('save').onclick=function(){keep();$('dlg').close()};$('close').onclick=function(){$('dlg').close()};
 $('cal').onclick=function(){keep();var s=load(),n=new Date(),d=back(n,-1),a=(s.due||'08:00').split(':'),z=key(d).replace(/-/g,'')+'T',e=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+a[0],+a[1]+10),b=z+a[0]+a[1]+'00',f=key(e).replace(/-/g,'')+'T'+p2(e.getHours())+p2(e.getMinutes())+'00';
  if(ios){var u=URL.createObjectURL(new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ya luem kin ya//TH','BEGIN:VEVENT','UID:ya-mai-luem-daily','DTSTAMP:'+b,'DTSTART:'+b,'DTEND:'+f,'RRULE:FREQ=DAILY','SUMMARY:ถึงเวลากินยา','BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:ถึงเวลากินยา','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')],{type:'text/calendar'})),l=document.createElement('a');l.href=u;l.download='ya-luem-kin-ya.ics';l.click()}
  else window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('ถึงเวลากินยา')+'&dates='+b+'/'+f+'&recur='+encodeURIComponent('RRULE:FREQ=DAILY'),'_blank','noopener')};
-$('try').onclick=function(){audio();var n=new Date(),s={log:{},due:'07:30',snd:true,start:key(back(n,6))};[7,2,-1,5,1,3].forEach(function(m,i){if(m>=0)s.log[key(back(n,6-i))]='07:'+(30+m)});demo={s:s,off:new Date(n.getFullYear(),n.getMonth(),n.getDate(),7,29,54)-n};lastBeep=quiet=0;$('dlg').close();draw();scrollTo(0,0)};
-$('skip').onclick=function(){demo.off+=35*6e4;lastBeep=quiet=0;draw()};function leave(){demo=null;hush();draw()}$('exit').onclick=leave;
+$('try').onclick=function(){audio();var n=new Date(),s={log:{},due:'07:30',snd:true,start:key(back(n,6))};[7,2,-1,5,1,3].forEach(function(m,i){if(m>=0)s.log[key(back(n,6-i))]='07:'+(30+m)});demo={s:s,off:new Date(n.getFullYear(),n.getMonth(),n.getDate(),7,29,54)-n};lastBeep=quiet=start=0;$('dlg').close();draw();scrollTo(0,0)};
+$('skip').onclick=function(){demo.off+=35*6e4;lastBeep=quiet=start=0;draw()};function leave(){demo=null;hush();draw()}$('exit').onclick=leave;
 function wake(){if(lock){lock.release().catch(function(){});lock=null}if(load().awake&&navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').then(function(l){lock=l},function(){})}
 load();save();audio();draw();wake();setInterval(draw,1000);document.addEventListener('visibilitychange',function(){draw();if(!document.hidden)wake()});
 var ask=null,app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
